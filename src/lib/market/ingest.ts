@@ -72,16 +72,17 @@ async function quotes(): Promise<Result> {
 }
 async function history(): Promise<Result> {
   const { list, chain } = await asSystem(async (db) => ({ chain: await providerChain(db), list: await db.q(`${TRACKED} select s.*, h.last from securities s join t on t.security_id=s.id left join lateral (select max(date) as last, max(retrieved_at) r from historical_prices where security_id=s.id) h on true where h.last is null or h.last < current_date order by h.r nulls first limit $1`, [LIMIT()]) }));
-  let records = 0, failures = 0, last = "";
+  let records = 0, failures = 0; const notes: string[] = [];
   for (const r0 of list) {
     const s = toRef(r0 as never), from = r0.last ? shiftDate(r0.last, { days: -5 }) : shiftDate(today(), { years: -5 });
     const r = await firstOk(chain, s, "history", (p) => p.history!(s, from, today()));
-    if ("err" in r) { failures++; last = `${s.ticker}: ${r.err}`; continue; }
+    if ("err" in r) { failures++; notes.push(`${s.ticker}: ${r.err}`); continue; }
     // Today's bar is dropped until the session has closed, so an intraday value is never stored as a close.
     const now = new Date(), bars = r.v.filter((b) => closeInstant(s.exchange, b.date) <= now);
     if (bars.length) { await asSystem((db) => saveBars(db, s, bars, r.p)); records += bars.length; }
+    else if (!r0.last) { failures++; notes.push(`${s.ticker}: ${r.p} returned no prices`); }
   }
-  return { records, failures, message: last || undefined };
+  return { records, failures, message: notes.join("; ").slice(0, 1000) || undefined };
 }
 async function fx(): Promise<Result> {
   const r = await getJson<{ result: string; time_last_update_unix: number; rates: Record<string, number> }>("fx", "https://open.er-api.com/v6/latest/USD").catch(async (e) => { await health("fx", e); throw e; });

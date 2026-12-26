@@ -1,0 +1,5 @@
+"use client";
+import { useActionState, useState } from "react";
+import { loginAction } from "../actions";
+import { Msg, Submit } from "@/components/client";
+export function LoginForm() { const [s, run] = useActionState(loginAction, null), [e, setE] = useState(""), [p, setP] = useState(""); return <form action={run} className="space-y-4"><label className="block"><span className="label">Email</span><input className="input" name="email" type="email" autoComplete="username" required value={e} onChange={(x) => setE(x.target.value)} /></label><label className="block"><span className="label">Password</span><input className="input" name="password" type="password" autoComplete="current-password" required value={p} onChange={(x) => setP(x.target.value)} /></label>{s?.totp && <label className="block"><span className="label">Authenticator code</span><input className="input" name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus required /></label>}<Submit className="btn btn-primary w-full">Sign in</Submit><Msg s={s} /></form>; }

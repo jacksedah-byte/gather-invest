@@ -16,7 +16,7 @@ export const METRIC_LABEL: Record<Metric, string> = {
   revenueGrowth: "Revenue growth %", earningsGrowth: "Earnings growth %", epsGrowth: "EPS growth %", revenueCagr3: "Revenue CAGR 3y %", roe: "Return on equity %", roic: "Return on invested capital %",
   netMargin: "Net margin %", operatingMargin: "Operating margin %", marginTrend: "Net margin change (pts)", cashFlowGrowth: "Operating cash flow growth %", interestCoverage: "Interest coverage ×", currentRatio: "Current ratio",
   ocfToNetIncome: "Cash flow / net income", earningsConsistency: "Profitable years %", payoutRatio: "Payout ratio %", dividendYears: "Years with dividends (last 5)", momentum6m: "6-month price change %", momentum12m: "12-month price change %",
-  rangePosition: "Position in 52-week range %", volatility: "Annualised volatility %", avgTurnover: "Average daily turnover", marketCap: "Market capitalisation", eps: "Earnings per share", bookValuePerShare: "Book value per share", peVsHistory: "P/E vs own median %",
+  rangePosition: "Position in 52-week range %", volatility: "Annualised volatility %", avgTurnover: "Average daily turnover", marketCap: "Market capitalisation", eps: "Earnings per share", bookValuePerShare: "Book value per share", peVsHistory: "P/E above own median %",
 };
 export const RULES: Record<Dimension, Partial<Record<Metric, Anchor>>> = {
   valuation: { pe: [[5, 100], [12, 75], [20, 50], [35, 15], [60, 0]], pb: [[0.5, 100], [1.5, 70], [3, 45], [8, 10], [15, 0]], evEbitda: [[4, 100], [9, 70], [15, 40], [30, 0]], fcfYield: [[0, 0], [3, 40], [7, 80], [12, 100]], peVsHistory: [[-50, 100], [0, 50], [50, 0]] },

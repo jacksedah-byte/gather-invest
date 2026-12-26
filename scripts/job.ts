@@ -1,0 +1,3 @@
+import "./env";
+/** Usage: npm run job -- fx quotes alerts     Runs one or more jobs now. */
+(async () => { const { JOBS, runJob } = await import("../src/lib/market/ingest"), names = process.argv.slice(2); if (!names.length || names.some((n) => !(n in JOBS))) throw new Error(`Choose from: ${Object.keys(JOBS).join(", ")}`); let bad = false; for (const n of names) { const r = await runJob(n as keyof typeof JOBS); console.log(`${n}: ${r.status}, ${r.records} records, ${r.failures} failures${r.message ? `. ${r.message}` : ""}`); bad ||= r.status === "failed"; } process.exit(bad ? 1 : 0); })().catch((e) => { console.error(e.message); process.exit(1); });

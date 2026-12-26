@@ -1,0 +1,10 @@
+{
+  "crons": [
+    { "path": "/api/cron/quotes+alerts+emails", "schedule": "*/15 6-21 * * 1-5" },
+    { "path": "/api/cron/history+alerts+emails", "schedule": "35 13,22 * * 1-5" },
+    { "path": "/api/cron/news+alerts+emails", "schedule": "10 * * * *" },
+    { "path": "/api/cron/fx+dividends+macro", "schedule": "20 5 * * *" },
+    { "path": "/api/cron/fundamentals+maintenance", "schedule": "40 3 * * *" },
+    { "path": "/api/cron/universe", "schedule": "15 2 * * 0" }
+  ]
+}

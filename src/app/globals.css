@@ -1,0 +1,40 @@
+@import "tailwindcss";
+@theme inline {
+  --color-bg: var(--bg); --color-panel: var(--panel); --color-raised: var(--raised); --color-line: var(--line);
+  --color-ink: var(--ink); --color-muted: var(--muted); --color-accent: var(--accent); --color-accent-ink: var(--accent-ink); --color-accent-soft: var(--accent-soft);
+  --color-up: var(--up); --color-down: var(--down); --color-warn: var(--warn);
+  --font-head: "Montserrat Variable", system-ui, sans-serif; --font-body: "Open Sans Variable", system-ui, sans-serif;
+}
+:root { color-scheme: dark; --bg:#101827; --panel:#151922; --raised:#1d2330; --line:#2a3242; --ink:#f8fafc; --muted:#94a3b8; --accent:#8b5cf6; --accent-ink:#b79dfb; --accent-soft:#44246b; --up:#33cc7a; --down:#f47c7c; --warn:#e5b04b;
+  --s1:#9887ef; --s2:#00a888; --s3:#e76624; --s4:#338ced; --s5:#d28e05; --s6:#e24d8b; }
+:root[data-theme="light"] { color-scheme: light; --bg:#f3f5f9; --panel:#ffffff; --raised:#f3f1fa; --line:#dce2ec; --ink:#101827; --muted:#526078; --accent:#6d3fdc; --accent-ink:#5a2fc2; --accent-soft:#e7defc; --up:#0b7a42; --down:#c02f2f; --warn:#8a5b00;
+  --s1:#6a4ce2; --s2:#00b894; --s3:#f47230; --s4:#257de0; --s5:#f2a600; --s6:#ee7fac; }
+@layer base {
+  * { border-color: var(--line); }
+  html { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; -webkit-text-size-adjust: 100%; }
+  label.flex { align-items: flex-start; }
+  body { min-height: 100dvh; }
+  h1,h2,h3 { font-family: var(--font-head); font-weight: 650; text-wrap: balance; letter-spacing: -0.01em; }
+  h1 { font-size: 1.6rem; line-height: 1.2; } h2 { font-size: 1.02rem; } h3 { font-size: .93rem; }
+  :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+  button:not(:disabled), summary, select { cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+}
+@layer components {
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:38px; padding:.4rem .95rem; border-radius:6px; font-weight:600; font-size:.88rem; border:1px solid var(--line); background:var(--raised); color:var(--ink); white-space:nowrap; }
+  .btn:hover { border-color: var(--accent); } .btn:disabled { opacity:.55; }
+  .btn-primary { background:#7443e6; border-color:#7443e6; color:#fff; } .btn-primary:hover { background:#6535d4; }
+  .btn-sm { min-height:30px; padding:.15rem .6rem; font-size:.8rem; }
+  .btn-danger { color: var(--down); }
+  .input { width:100%; min-height:38px; padding:.4rem .65rem; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font-size:.92rem; }
+  textarea.input { min-height:84px; resize:vertical; }
+  .label { display:block; font-size:.8rem; font-weight:600; margin-bottom:.25rem; } .hint { font-size:.78rem; color:var(--muted); }
+  .link { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent-ink) 45%, transparent); } .link:hover { text-decoration-color: currentColor; }
+  .tbl { width:100%; border-collapse:collapse; font-size:.87rem; font-variant-numeric: tabular-nums; }
+  .tbl th { text-align:left; font-weight:600; font-size:.76rem; color:var(--muted); padding:.5rem .7rem; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .tbl td { padding:.55rem .7rem; border-bottom:1px solid color-mix(in srgb, var(--line) 60%, transparent); vertical-align:top; }
+  .tbl tbody tr:last-child td { border-bottom:0; } .tbl tbody tr:hover { background: color-mix(in srgb, var(--raised) 60%, transparent); }
+  .tbl .n { text-align:right; white-space:nowrap; }
+  .prose-gi { line-height:1.65; max-width:70ch; } .prose-gi h2,.prose-gi h3 { margin:1.2em 0 .4em; } .prose-gi p { margin:.6em 0; } .prose-gi ul,.prose-gi ol { margin:.6em 0; padding-left:1.3em; } .prose-gi ul { list-style:disc; } .prose-gi ol { list-style:decimal; } .prose-gi li { margin:.25em 0; }
+}

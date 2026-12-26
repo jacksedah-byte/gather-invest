@@ -29,6 +29,9 @@ begin
     execute format('create policy own_rows on %I for all to gather_app using (user_id = current_uid()) with check (user_id = current_uid())', t);
   end loop;
 end $$;
+-- Alerts are written by the server; members may only read, mark as read or delete them.
+revoke insert, update on notifications from gather_app;
+grant update (read_at) on notifications to gather_app;
 grant select, update on profiles to gather_app;
 create policy own_profile on profiles for all to gather_app using (user_id = current_uid()) with check (user_id = current_uid());
 -- users, sessions, invitations, audit_logs, ai_usage, rate_limits, app_settings, data_providers, data_ingestion_logs: no grants.

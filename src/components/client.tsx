@@ -1,0 +1,28 @@
+"use client";
+import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useFormStatus } from "react-dom";
+import { useRouter } from "next/navigation";
+export type State = { ok?: string; error?: string; secret?: string } | null;
+export type Action = (s: State, f: FormData) => Promise<State>;
+export function Submit({ children, className = "btn btn-primary", confirm }: { children: ReactNode; className?: string; confirm?: string }) { const { pending } = useFormStatus(); return <button className={className} disabled={pending} aria-busy={pending} onClick={(e) => { if (confirm && !window.confirm(confirm)) e.preventDefault(); }}>{pending ? "Working…" : children}</button>; }
+/** Form bound to a server action. Keeps what was typed when the action reports an error. */
+export function ActionForm({ action, children, className, keep }: { action: Action; children: ReactNode; className?: string; keep?: boolean }) {
+  const [s, run] = useActionState(action, null), ref = useRef<HTMLFormElement>(null), [data, setData] = useState<FormData | null>(null);
+  useEffect(() => { if (s?.error && data && ref.current) for (const [k, v] of data) { const el = ref.current.elements.namedItem(k); if (typeof v === "string" && el && !(el instanceof RadioNodeList)) { const x = el as HTMLInputElement; if (x.type === "checkbox") x.checked = true; else if (x.type !== "file" && x.type !== "hidden") x.value = v; } } else if (s?.ok && keep && data && ref.current) for (const [k, v] of data) { const el = ref.current.elements.namedItem(k) as HTMLInputElement | null; if (el && typeof v === "string" && ["text", "number", "date", "select-one", "textarea"].includes(el.type)) el.value = v; } }, [s, data, keep]);
+  return <form ref={ref} action={(f) => { setData(f); run(f); }} className={className}>{children}<Msg s={s} /></form>;
+}
+export function Msg({ s }: { s: State }) { return s?.error || s?.ok ? <div role={s.error ? "alert" : "status"} className={`col-span-full mt-2 text-[.88rem] ${s.error ? "text-down" : "text-up"}`}>{s.error ?? s.ok}{s.secret && <code className="mt-1 block select-all break-all rounded bg-raised p-2 text-ink">{s.secret}</code>}</div> : null; }
+export function Act({ action, fields, children, className = "btn btn-sm", confirm }: { action: Action; fields: Record<string, string>; children: ReactNode; className?: string; confirm?: string }) { const [s, run] = useActionState(action, null); return <form action={run} className="inline-block">{Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<Submit className={className} confirm={confirm}>{children}</Submit><Msg s={s} /></form>; }
+interface Hit { id: string; ticker: string; exchange: string; name: string; currency: string; price: number | null }
+/** Accessible security search. As a form field it submits the chosen id; as `go` it opens the research page. */
+export function SecuritySearch({ name, initial, go, onPick, placeholder = "Search ticker or company", kind = "", label }: { name?: string; initial?: Hit | null; go?: boolean; onPick?: (h: Hit | null) => void; placeholder?: string; kind?: string; label?: string }) {
+  const [q, setQ] = useState(initial ? `${initial.ticker} · ${initial.name}` : ""), [hits, setHits] = useState<Hit[]>([]), [sel, setSel] = useState<Hit | null>(initial ?? null), [open, setOpen] = useState(false), [i, setI] = useState(0), [busy, setBusy] = useState(false), id = useId(), router = useRouter();
+  useEffect(() => { if (!open || q.trim().length < 1 || sel) return; const c = new AbortController(), t = setTimeout(() => { setBusy(true); fetch(`/api/search?q=${encodeURIComponent(q)}&kind=${kind}`, { signal: c.signal }).then((r) => (r.ok ? r.json() : [])).then((h) => { setHits(h); setI(0); setBusy(false); }, () => {}); }, 180); return () => { clearTimeout(t); c.abort(); }; }, [q, open, sel, kind]);
+  const pick = (h: Hit) => { setOpen(false); if (go) { setQ(""); setHits([]); router.push(`/securities/${h.id}`); return; } setSel(h); setQ(`${h.ticker} · ${h.name}`); onPick?.(h); };
+  return <div className="relative">{name && <input type="hidden" name={name} value={sel?.id ?? ""} />}
+    <input className="input" role="combobox" aria-label={label ?? placeholder} aria-expanded={open && hits.length > 0} aria-controls={id} aria-autocomplete="list" aria-activedescendant={open && hits[i] ? `${id}-${i}` : undefined} autoComplete="off" placeholder={placeholder} value={q}
+      onChange={(e) => { setQ(e.target.value); if (sel) { setSel(null); onPick?.(null); } setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+      onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); setI((x) => Math.min(x + 1, hits.length - 1)); } else if (e.key === "ArrowUp") { e.preventDefault(); setI((x) => Math.max(x - 1, 0)); } else if (e.key === "Enter" && open && hits[i] && !sel) { e.preventDefault(); pick(hits[i]); } else if (e.key === "Escape") setOpen(false); }} />
+    {open && !sel && q.trim() && <ul id={id} role="listbox" className="absolute z-40 mt-1 max-h-72 w-full min-w-64 overflow-auto rounded-md border bg-panel shadow-xl">{hits.map((h, k) => <li key={h.id} id={`${id}-${k}`} role="option" aria-selected={k === i} onMouseDown={(e) => { e.preventDefault(); pick(h); }} onMouseEnter={() => setI(k)} className={`cursor-pointer px-3 py-2 text-[.88rem] ${k === i ? "bg-raised" : ""}`}><span className="font-semibold">{h.ticker}</span> <span className="text-muted">{h.exchange}</span><span className="block truncate text-[.8rem] text-muted">{h.name}</span></li>)}{!hits.length && <li className="px-3 py-2 text-[.85rem] text-muted">{busy ? "Searching…" : "No match in the directory"}</li>}</ul>}
+  </div>;
+}

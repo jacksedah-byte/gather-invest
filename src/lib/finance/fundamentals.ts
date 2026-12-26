@@ -69,7 +69,7 @@ export function computeMetrics(input: {
   // Current P/E against the median of past fiscal years, each priced at its own period end.
   if (m.pe && input.closes?.length) {
     const past = fy.slice(1, 6).map((s) => { const x = input.closes!.filter((q) => q.date <= s.periodEnd).at(-1); return x && s.eps && s.eps > 0 ? x.close / s.eps : null; }).filter((x): x is number => x != null).sort((x, y) => x - y);
-    if (past.length >= 2) set("peVsHistory", (m.pe / past[past.length >> 1] - 1) * 100);
+    if (past.length >= 2) set("peVsHistory", (m.pe / ((past[(past.length - 1) >> 1] + past[past.length >> 1]) / 2) - 1) * 100);
   }
   return m;
 }

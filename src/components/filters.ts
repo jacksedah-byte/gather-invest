@@ -1,0 +1,6 @@
+import type { Research } from "@/lib/data";
+export interface Filters { q?: string; exchange?: string; country?: string; sector?: string; minPrice?: string; maxPrice?: string; minCap?: string; minYield?: string; maxPe?: string; minReturn?: string; minScore?: string; minHealth?: string; minGrowth?: string; minTurnover?: string; minExpense?: string; maxExpense?: string }
+const n = (v?: string) => (v && Number.isFinite(Number(v)) ? Number(v) : null);
+/** A filter on a missing figure excludes the security, so unknown never passes as good. */
+export function passes(r: Research, f: Filters): boolean { const D = (k: string) => r.score.dimensions.find((d) => d.key === k)?.score, min = (v: number | null | undefined, x?: string) => n(x) == null || (v != null && v >= n(x)!), max = (v: number | null | undefined, x?: string) => n(x) == null || (v != null && v <= n(x)!);
+  return min(r.sec.price, f.minPrice) && max(r.sec.price, f.maxPrice) && min(r.metrics.marketCap == null ? null : r.metrics.marketCap / 1e6, f.minCap) && min(r.metrics.dividendYield, f.minYield) && max(r.metrics.pe, f.maxPe) && min(r.returns["1Y"], f.minReturn) && min(r.score.score, f.minScore) && min(D("health"), f.minHealth) && min(D("growth"), f.minGrowth) && min(D("liquidity"), f.minTurnover); }

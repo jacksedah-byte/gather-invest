@@ -90,5 +90,5 @@ export const FEES = [
 ];
 export const BROKERS = [
   ["Interactive Brokers", "https://www.interactivebrokers.com", "SEC/FINRA (US), FCA (UK) and others. Not a CMA Kenya licensee.", "US, UK, Europe, Asia", "unverified", "https://www.interactivebrokers.com/support/faq/content/accept-applicants-country-28216848", "Its FAQ says it accepts residents of most countries. Kenya is not named in the text reviewed, so confirm during application."],
-  ["CMA-licensed stockbrokers and investment banks", "https://licensees.cma.or.ke", "Capital Markets Authority, Kenya", "NSE; some offer foreign securities", "yes", "https://licensees.cma.or.ke", "Use the official register to confirm a licence before sending money. International access and fees differ by firm."],
+  ["CMA-licensed stockbrokers and investment banks", "https://licensees.cma.or.ke", "Capital Markets Authority, Kenya", "NSE; some offer foreign securities", "unverified", "https://licensees.cma.or.ke", "Use the official register to confirm a licence before sending money. They serve the local market, but confirm acceptance, international access and fees with the firm."],
 ];

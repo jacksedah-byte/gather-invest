@@ -1,0 +1,25 @@
+"use client";
+import { useState } from "react"; import { addTxn } from "@/app/actions"; import { ActionForm, SecuritySearch, Submit } from "@/components/client";
+const TYPES: [string, string][] = [["BUY", "Purchase"], ["SELL", "Sale"], ["DEPOSIT", "Cash deposit"], ["WITHDRAWAL", "Withdrawal"], ["DIVIDEND", "Dividend received"], ["DRIP", "Dividend reinvested"], ["FEE", "Fee"], ["TAX", "Tax"], ["FX_COST", "Currency conversion cost"], ["SPLIT", "Share split"], ["BONUS", "Bonus issue"], ["RIGHTS", "Rights issue taken up"]];
+const HELP: Record<string, string> = { DRIP: "Records the dividend and the shares bought with it. Enter the gross dividend, the tax withheld, and the shares and price.", SPLIT: "For a 2-for-1 split enter 2. For a 1-for-10 consolidation enter 0.1.", BONUS: "Enter the number of new shares you received.", RIGHTS: "Enter the shares you took up and the rights price you paid.", DIVIDEND: "Enter the gross amount, then the tax withheld. The net amount is added to your income.", DEPOSIT: "Money you moved into this portfolio. It counts as a contribution, not a gain." };
+export function TxnForm({ portfolioId, base, today, initial }: { portfolioId: string; base: string; today: string; initial?: { id: string; ticker: string; exchange: string; name: string; currency: string; price: number | null } | null }) {
+  const [t, setT] = useState("BUY"), [cur, setCur] = useState(initial?.currency ?? base), [q, setQ] = useState(""), [p, setP] = useState(""), [fee, setFee] = useState("");
+  const cash = ["DEPOSIT", "WITHDRAWAL", "FEE", "TAX", "FX_COST"].includes(t), qty = ["BUY", "SELL", "RIGHTS", "DRIP", "BONUS"].includes(t), px = ["BUY", "SELL", "RIGHTS", "DRIP"].includes(t), amt = cash || t === "DIVIDEND" || t === "DRIP", trade = ["BUY", "SELL", "RIGHTS"].includes(t), gross = Number(q) * Number(p), c = cash ? cur : cur;
+  const F = (n: string, l: string, extra: object = {}, hint?: string) => <label><span className="label">{l}</span><input className="input" name={n} type="number" step="any" min="0" inputMode="decimal" {...extra} />{hint && <span className="hint mt-1 block">{hint}</span>}</label>;
+  return <ActionForm action={addTxn} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><input type="hidden" name="portfolio_id" value={portfolioId} />
+    <label><span className="label">Type</span><select className="input" name="type" value={t} onChange={(e) => { setT(e.target.value); if (["DEPOSIT", "WITHDRAWAL"].includes(e.target.value)) setCur(base); }}>{TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+    {!cash && <div className="lg:col-span-2"><span className="label">Security</span><SecuritySearch name="security_id" kind="tradable" initial={initial} label="Security" onPick={(h) => h && setCur(h.currency)} /></div>}
+    <label><span className="label">Date</span><input className="input" type="date" name="trade_date" defaultValue={today} max={today} required /></label>
+    {qty && F("quantity", "Quantity", { value: q, onChange: (e: { target: { value: string } }) => setQ(e.target.value), required: true })}
+    {px && F("price", `Price per share (${c})`, { value: p, onChange: (e: { target: { value: string } }) => setP(e.target.value), required: true })}
+    {amt && F("amount", cash ? "Amount" : `Gross dividend (${c})`, { required: true })}
+    {t === "SPLIT" && F("ratio", "New shares per old share", { required: true })}
+    {cash && <label><span className="label">Currency</span><select className="input" name="currency" value={cur} onChange={(e) => setCur(e.target.value)}>{[...new Set([base, "KES", "USD", "GBP", "EUR"])].map((x) => <option key={x}>{x}</option>)}</select></label>}
+    {trade && F("fees", `Broker and exchange fees (${c})`, { value: fee, onChange: (e: { target: { value: string } }) => setFee(e.target.value) })}
+    {(trade || t === "DIVIDEND" || t === "DRIP") && F("taxes", trade ? `Taxes (${c})` : `Tax withheld (${c})`)}
+    {c !== base && !["SPLIT", "BONUS"].includes(t) && F("fx_rate", `${base} per 1 ${c}`, {}, "Leave blank to use the stored rate for that date")}
+    {["BUY", "RIGHTS"].includes(t) && <label><span className="label">Strategy (optional)</span><input className="input" name="strategy" list="strategies" maxLength={60} /><datalist id="strategies">{["Long-term growth", "Dividend income", "Core index", "Speculative"].map((s) => <option key={s} value={s} />)}</datalist></label>}
+    <label className="sm:col-span-2"><span className="label">Notes (optional)</span><input className="input" name="notes" maxLength={1000} /></label>
+    <div className="col-span-full flex flex-wrap items-center gap-4"><Submit>Record transaction</Submit>{trade && gross > 0 && <span className="text-[.88rem] text-muted">{t === "SELL" ? "Proceeds" : "Total cost"} before taxes: {c} {(t === "SELL" ? gross - Number(fee) : gross + Number(fee)).toLocaleString("en-KE", { maximumFractionDigits: 2 })}</span>}</div>
+    {HELP[t] && <p className="col-span-full text-[.86rem] text-muted">{HELP[t]}</p>}</ActionForm>;
+}

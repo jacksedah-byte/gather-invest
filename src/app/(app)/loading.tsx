@@ -1,0 +1,1 @@
+export default function L() { return <div role="status" aria-label="Loading" className="animate-pulse space-y-4"><div className="h-8 w-56 rounded bg-raised" /><div className="panel h-28" /><div className="grid gap-4 md:grid-cols-2"><div className="panel h-64" /><div className="panel h-64" /></div></div>; }

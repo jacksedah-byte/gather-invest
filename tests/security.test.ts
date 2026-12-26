@@ -1,0 +1,9 @@
+import { expect, it } from "vitest";
+process.env.APP_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64"); const c = await import("@/lib/crypto"), { parseCsv } = await import("@/lib/import"), { csv } = await import("@/lib/reports/xlsx"), { parseFeed } = await import("@/lib/market/ingest"), { redact } = await import("@/lib/market/http");
+it("hashes and verifies passwords", async () => { const h = await c.hashPassword("correct horse"); expect(h).not.toContain("correct"); expect(await c.verifyPassword("correct horse", h)).toBe(true); expect(await c.verifyPassword("wrong", h)).toBe(false); });
+it("matches the RFC 6238 test vector", () => expect(c.totp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", Math.floor(1111111109 / 30))).toBe("081804"));
+it("refuses a reused code", () => { const s = c.newTotpSecret(), now = Date.now(), step = c.checkTotp(s, c.totp(s, Math.floor(now / 30000)), 0, now)!; expect(step).toBeTruthy(); expect(c.checkTotp(s, c.totp(s, step), step, now)).toBeNull(); });
+it("detects tampered ciphertext", () => { const e = Buffer.from(c.encrypt("secret"), "base64"); expect(c.decrypt(e.toString("base64"))).toBe("secret"); e[e.length - 1] ^= 1; expect(() => c.decrypt(e.toString("base64"))).toThrow(); });
+it("parses quoted CSV and neutralises formulas on export", () => { expect(parseCsv('\ufeffA,B b\r\n"x, ""y""",2\n')).toEqual([{ a: 'x, "y"', b_b: "2" }]); expect(csv([["=1+1", -5]])).toContain("'=1+1,-5"); });
+it("reads RSS and drops unsafe links", () => { const f = parseFeed('<rss><channel><item><title>A &amp; B</title><link>https://x.example/1</link><pubDate>Mon, 05 Jan 2026 08:00:00 GMT</pubDate></item><item><title>Bad</title><link>javascript:alert(1)</link><pubDate>Mon, 05 Jan 2026 08:00:00 GMT</pubDate></item></channel></rss>'); expect(f).toHaveLength(1); expect(f[0].title).toBe("A & B"); });
+it("removes keys from error messages", () => expect(redact("https://x?token=abc123&a=1")).not.toContain("abc123"));

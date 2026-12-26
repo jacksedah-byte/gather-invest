@@ -5,14 +5,20 @@ Accounts, invitations, two-factor sign-in; portfolios and all transaction types;
 
 These calculate from data you enter, import or load. With no market data, prices read "Unavailable".
 
+## Run against the live service on 26 December 2026
+| Function | Result |
+|---|---|
+| KES exchange rates (ExchangeRate-API, no key) | 8 currencies loaded |
+| World Bank indicators for Kenya (no key) | 30 yearly values loaded |
+| ECB, Federal Reserve and SEC news (no key) | 60 items loaded |
+| US company directory (SEC, needs `SEC_USER_AGENT`) | 7,589 companies loaded |
+| US annual statements (SEC, needs `SEC_USER_AGENT`) | 36 companies loaded; main figures for Apple and JPMorgan matched the filings. A figure filed under an unusual tag shows as unavailable |
+
 ## Built, but not yet run against the live service
-The build environment blocked these hosts. Adapters are written from public documentation and tested only with sample responses or failure cases. Run each job once from Administration and check the result.
+These need a key that was not available. Adapters are written from public documentation. Run each job once from Administration and check the result.
 
 | Function | Needs |
 |---|---|
-| KES exchange rates | Nothing (ExchangeRate-API open access) |
-| World Bank indicators; ECB, Federal Reserve and SEC news | Nothing |
-| US statements and company directory | `SEC_USER_AGENT` |
 | US quotes, company news, earnings dates | Finnhub, or Twelve Data / FMP |
 | Price history | Twelve Data, FMP, EODHD or Alpha Vantage |
 | Nairobi end-of-day prices | EODHD with XNAI coverage, or CSV import |

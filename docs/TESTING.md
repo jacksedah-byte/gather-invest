@@ -18,4 +18,4 @@ npm run test:e2e
 
 Covered: average cost, fees, splits, bonus and rights issues, dividends, reinvestment, currency effect, time- and money-weighted returns, simulator, stress test, scoring caps, trading calendars and holidays, freshness labels, provider parsing with sample responses, provider failure, alerts, imports, isolation on every private table, reports in each format, encryption, sign-in codes, and the main journeys in a browser.
 
-Not covered: live provider, email and AI requests.
+Not covered by the automated tests: live provider, email and AI requests. [STATUS](STATUS.md) lists the providers checked by hand.

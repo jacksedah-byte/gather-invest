@@ -6,7 +6,7 @@ interface Fact { start?: string; end: string; val: number; fy: number; fp: strin
 export interface CompanyFacts { facts: Record<string, Record<string, { units: Record<string, Fact[]> }>> }
 type Field = Exclude<keyof Statement, "periodEnd" | "periodType" | "currency" | "source" | "sourceUrl" | "filedAt">;
 const TAGS: Partial<Record<Field, string[]>> = {
-  revenue: ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet"],
+  revenue: ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet"],
   grossProfit: ["GrossProfit"], operatingIncome: ["OperatingIncomeLoss"], netIncome: ["NetIncomeLoss", "ProfitLoss"], eps: ["EarningsPerShareDiluted", "EarningsPerShareBasic"],
   interestExpense: ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt"], taxExpense: ["IncomeTaxExpenseBenefit"],
   pretaxIncome: ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest", "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"],
@@ -31,6 +31,9 @@ export function parseCompanyFacts(cf: CompanyFacts, cik: string): { statements: 
   const maps = {} as Record<Field, Map<string, Fact>[]>;
   for (const [k, tags] of Object.entries(TAGS) as [Field, string[]][]) maps[k] = tags.map((t) => annual(t, INSTANT.has(k)));
   const ends = new Set<string>(); for (const m of [...maps.revenue, ...maps.netIncome]) for (const e of m.keys()) ends.add(e);
+  // Total revenue is preferred over contract revenue, which omits items such as interest and premiums. A tag the company
+  // still uses in its latest year goes first, so that growth compares like with like when a company changes tags.
+  const last = [...ends].sort().at(-1); if (last) maps.revenue.sort((a, b) => Number(b.has(last)) - Number(a.has(last)));
   const at = (tag: string, e: string) => annual(tag, true).get(e)?.val;
   const statements = [...ends].sort().reverse().slice(0, 10).map((e) => {
     const s: Statement = { periodEnd: e, periodType: "FY", currency: "USD", source: "SEC EDGAR", sourceUrl: `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${cik}&type=10-K` };

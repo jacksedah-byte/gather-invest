@@ -36,3 +36,6 @@ pg_restore --no-owner --dbname="$DATABASE_URL" backups/FILE.dump
 
 ## Before inviting friends
 Use HTTPS, turn on two-factor for administrators, restore a backup once, confirm your data licences allow other viewers, and take Kenyan legal advice if the group grows. Data protection registration may apply.
+
+## Behind an outbound proxy
+Node ignores `HTTPS_PROXY` by default. Set `NODE_USE_ENV_PROXY=1` for the web app and the worker.

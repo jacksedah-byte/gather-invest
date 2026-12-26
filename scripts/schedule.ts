@@ -15,6 +15,9 @@ export async function schedule(log = console.log) {
   try {
     const have = (await c.query("select name from pg_available_extensions where name in ('pg_cron','pg_net','supabase_vault')")).rows.length;
     if (have < 3) { log("pg_cron, pg_net or Vault is not available here: run `npm run worker` or another scheduler instead"); return false; }
+    // With a restricted database login, the project owner sets the schedule up once instead (docs/DEPLOYMENT.md).
+    const ok = (await c.query("select bool_and(has_schema_privilege(oid, 'usage')) ok from pg_namespace where nspname in ('cron','vault')")).rows[0].ok;
+    if (!ok) { log("this database login may not change the schedule: left as it is"); return false; }
     await c.query("begin");
     await c.query("create extension if not exists pg_cron"); await c.query("create extension if not exists pg_net with schema extensions");
     const id = (await c.query("select id from vault.secrets where name='gather_cron_secret'")).rows[0]?.id;

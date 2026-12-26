@@ -1,4 +1,5 @@
 "use server";
+import { appUrl } from "@/lib/app-url";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -18,7 +19,7 @@ import { NEEDS_THRESHOLD, type AlertType } from "@/lib/market/alerts";
 const S = (f: FormData, k: string) => String(f.get(k) ?? "").trim(), N = (f: FormData, k: string) => { const v = S(f, k).replace(/,/g, ""); return v === "" ? null : Number(v); };
 const id = z.uuid(), date = z.string().regex(/^\d{4}-\d\d-\d\d$/), opt = (s: string, max = 4000) => (s ? s.slice(0, max) : null);
 const fail = (e: unknown): State => { if (e instanceof LedgerError || e instanceof ImportError || e instanceof AiError) return { error: e.message }; const c = (e as { code?: string }).code; if (c === "23514" || c === "22003" || c === "22P02") return { error: "One of the values is out of range" }; console.error("action failed", (e as Error).message); return { error: "Something went wrong. Nothing was saved." }; };
-const APP = () => process.env.APP_URL ?? "http://localhost:3000";
+const APP = appUrl;
 
 export async function loginAction(_: State, f: FormData): Promise<State & { totp?: boolean }> { const r = await login(S(f, "email"), String(f.get("password") ?? ""), S(f, "code")); if (r.ok) redirect("/"); return { error: r.error, totp: r.needTotp }; }
 export async function registerAction(_: State, f: FormData): Promise<State> { const name = S(f, "name"); if (!name) return { error: "Enter your name" }; if (f.get("accept") !== "on") return { error: "Please confirm that you have read the disclosures" }; const e = await register(S(f, "token"), name.slice(0, 80), String(f.get("password") ?? "")); if (e) return { error: e }; redirect("/"); }

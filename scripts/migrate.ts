@@ -2,9 +2,11 @@ import "./env";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { Pool } from "pg";
+import { pgConfig } from "../src/lib/pg-config";
 export async function migrate(log = console.log) {
-  const { pool, SCHEMA, DEMO } = await import("../src/lib/db"); const S = await import("../db/reference/seed");
-  const c = await pool().connect();
+  const { SCHEMA, DEMO } = await import("../src/lib/db"); const S = await import("../db/reference/seed");
+  const direct = new Pool({ ...pgConfig(undefined, true), max: 1, connectionTimeoutMillis: 15000 }), c = await direct.connect();
   try {
     await c.query("select pg_advisory_lock(727001)");
     await c.query(`create schema if not exists ${SCHEMA}`); await c.query(`set search_path to ${SCHEMA}`);
@@ -33,6 +35,6 @@ export async function migrate(log = console.log) {
       for (const [n, w, r, m, k, u, note] of S.BROKERS) await c.query("insert into brokers (name,website,regulator,markets,accepts_kenya,source_url,notes) values ($1,$2,$3,$4,$5,$6,$7) on conflict do nothing", [n, w, r, m, k, u, note]);
     }
     await c.query("commit"); log("reference data ready");
-  } finally { await c.query("select pg_advisory_unlock(727001)").catch(() => {}); await c.query("reset search_path").catch(() => {}); c.release(); }
+  } finally { await c.query("select pg_advisory_unlock(727001)").catch(() => {}); await c.query("reset search_path").catch(() => {}); c.release(); await direct.end(); }
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) migrate().then(() => process.exit(0), (e) => { console.error(e.message); process.exit(1); });

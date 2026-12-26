@@ -1,3 +1,4 @@
+import { pgConfig } from "./pg-config";
 import { Pool, types, type PoolClient, type QueryResultRow } from "pg";
 types.setTypeParser(1082, (v) => v); // DATE stays 'YYYY-MM-DD'; NUMERIC stays a string to keep precision
 export const DEMO = process.env.DEMO_MODE === "true";
@@ -7,8 +8,7 @@ if (!/^[a-z_][a-z0-9_]*$/.test(SCHEMA)) throw new Error("Invalid DB_SCHEMA");
 if (!DEMO && SCHEMA === "gather_demo") throw new Error("gather_demo is reserved for DEMO_MODE");
 const g = globalThis as unknown as { __pool?: Pool };
 export function pool(): Pool {
-  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
-  if (!g.__pool) { g.__pool = new Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.DB_POOL_MAX ?? 10), idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 }); g.__pool.on("error", (e) => console.error("db pool", e.message)); }
+  if (!g.__pool) { g.__pool = new Pool({ ...pgConfig(), max: Number(process.env.DB_POOL_MAX ?? (process.env.VERCEL ? 3 : 10)), idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 }); g.__pool.on("error", (e) => console.error("db pool", e.message)); }
   return g.__pool;
 }
 export interface Db { q<T extends QueryResultRow = QueryResultRow>(sql: string, params?: unknown[]): Promise<T[]>; one<T extends QueryResultRow = QueryResultRow>(sql: string, params?: unknown[]): Promise<T | undefined> }

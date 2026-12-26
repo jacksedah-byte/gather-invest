@@ -1,14 +1,26 @@
 # Deployment
 
-The Docker and Vercel configurations have not been run yet. Test them before relying on them.
+The Docker configuration has not been run yet. Test it before relying on it.
 
-## Vercel with Supabase or Neon
-1. Create a PostgreSQL database near your users.
-2. Set `DATABASE_URL` in `.env`. For set-up, use the direct connection. Run `npm run db:migrate`, then `npm run admin:create`. The database user must be allowed to create roles and schemas.
-3. Import the repository in Vercel and add the variables from `.env.example`. Use the pooled connection string (transaction mode works) and `DB_POOL_MAX=3`.
-4. Deploy. `vercel.json` schedules the jobs and Vercel sends `CRON_SECRET`. The free plan limits how often jobs run, so use a paid plan, run `npm run worker` elsewhere, or call `/api/cron/<job>` from another scheduler with `Authorization: Bearer <CRON_SECRET>`.
+## Vercel with Supabase
+Each production deployment updates the database structure and sets up the scheduled jobs. Preview deployments never touch the database.
 
-On Supabase, keep the `gather` schema out of the exposed API schemas.
+1. Create a Supabase project. Keep the `gather` schema out of the exposed API schemas (it is not exposed by default).
+2. Import the repository in Vercel. Before the first deployment, add these for the **Production** environment only:
+
+| Name | Value |
+|---|---|
+| `DATABASE_URL` | Supabase, Connect, **Transaction pooler** address, with your database password in place of the placeholder. Percent-encode special characters |
+| `APP_ENCRYPTION_KEY` | Output of `openssl rand -base64 32`. Keep a copy: losing it disables everyone's two-factor sign-in |
+| `CRON_SECRET` | Output of `openssl rand -hex 32` |
+| `SEC_USER_AGENT` | App name and a contact address, as the SEC requires |
+
+3. Deploy. Add `APP_URL` only when you use your own domain, then redeploy.
+4. Create the first administrator: `npm run admin:create -- you@example.com "Your Name"` with `DATABASE_URL` set, or insert an administrator invitation.
+
+Jobs run from inside the database (`pg_cron` calling `/api/cron/...`), because Vercel's free plan allows only daily schedules. `scripts/schedule.ts` holds the times, in UTC. On Neon or another host without these extensions, run `npm run worker` elsewhere or call the same addresses with `Authorization: Bearer <CRON_SECRET>`.
+
+Changing `CRON_SECRET` takes effect after a redeployment. Supabase's free plan has no automatic backups and can pause a project that is little used.
 
 ## Docker on one server
 Set `POSTGRES_PASSWORD` and the required variables in `.env`, then:

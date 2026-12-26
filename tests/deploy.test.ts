@@ -1,0 +1,10 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { appUrl } from "@/lib/app-url"; import { pgConfig } from "@/lib/pg-config"; import { command, SCHEDULE } from "../scripts/schedule"; import { JOBS } from "@/lib/market/ingest";
+afterEach(() => vi.unstubAllEnvs());
+const P = "postgresql://postgres.ref:p%40ss@aws-0-eu-west-2.pooler.supabase.com:6543/postgres";
+it("checks Supabase certificates even when the string asks not to", () => { const c = pgConfig(`${P}?sslmode=no-verify&pgbouncer=true`); expect(c.ssl).toMatchObject({ rejectUnauthorized: true }); expect(c.connectionString).not.toContain("sslmode"); expect(c.connectionString).toContain(":6543"); });
+it("uses the session port for migrations", () => expect(pgConfig(P, true).connectionString).toContain("p%40ss@aws-0-eu-west-2.pooler.supabase.com:5432/"));
+it("leaves other databases alone", () => expect(pgConfig("postgresql://a:b@localhost:5432/x?sslmode=disable")).toEqual({ connectionString: "postgresql://a:b@localhost:5432/x?sslmode=disable" }));
+it("explains a forgotten placeholder without printing the address", () => { expect(() => pgConfig(P.replace("p%40ss", "[YOUR-PASSWORD]"))).toThrow("placeholder"); expect(() => pgConfig("nonsense-secret")).toThrow(/^(?!.*nonsense)/); });
+it("finds its public address", () => { vi.stubEnv("APP_URL", ""); vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "x.vercel.app"); expect(appUrl()).toBe("https://x.vercel.app"); vi.stubEnv("APP_URL", "https://own.example/"); expect(appUrl()).toBe("https://own.example"); });
+it("schedules only jobs that exist, without the secret in the command", () => { for (const [, , jobs] of SCHEDULE) for (const j of jobs.split("+")) expect(Object.keys(JOBS)).toContain(j); expect(command("https://a'b", "fx")).toContain("https://a''b/api/cron/fx"); });

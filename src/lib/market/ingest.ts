@@ -1,4 +1,5 @@
 /** Background jobs. Runs with system rights; writes shared market tables and per-user alerts. */
+import { appUrl } from "../app-url";
 import { XMLParser } from "fast-xml-parser";
 import { asSystem, DEMO, type Db } from "../db";
 import { shiftDate } from "../finance/returns";
@@ -192,7 +193,7 @@ async function alerts(): Promise<Result> {
   return { records: fired, failures: 0 };
 }
 async function emails(): Promise<Result> {
-  const { RESEND_API_KEY: key, EMAIL_FROM: from, APP_URL } = process.env; if (!key || !from) return { records: 0, failures: 0, message: "Email is not configured (RESEND_API_KEY, EMAIL_FROM)" };
+  const { RESEND_API_KEY: key, EMAIL_FROM: from } = process.env, APP_URL = appUrl(); if (!key || !from) return { records: 0, failures: 0, message: "Email is not configured (RESEND_API_KEY, EMAIL_FROM)" };
   const list = await asSystem((db) => db.q("select n.*, u.email from notifications n join users u on u.id=n.user_id where n.email_status='pending' and n.created_at > now()-interval '1 day' order by n.created_at limit 50")); let records = 0, failures = 0;
   for (const n of list) {
     const ok = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": n.id }, body: JSON.stringify({ from, to: n.email, subject: `${n.title}: alert`, text: `${n.title}\n${n.body}\n\nSource: ${n.source ?? "not stated"}\nData time: ${n.data_ts?.toISOString() ?? "not available"}\n\n${APP_URL ?? ""}/notifications\nMarket data may be delayed. This is not investment advice.` }), signal: AbortSignal.timeout(15000) }).then((r) => r.ok, () => false);

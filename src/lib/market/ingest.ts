@@ -88,7 +88,7 @@ async function nse(): Promise<Result> {
 }
 /** A feed that repeats the previous session under a new time must not be dated as a new session, so identical prices and volumes keep their stored date. */
 export function unchanged(items: NseItem[], stored: Map<string, Record<string, unknown>>): NseItem[] {
-  const traded = items.filter((i) => i.quote.volume && stored.get(i.ticker)?.source === MANSA_SOURCE), old = traded.filter((i) => +(stored.get(i.ticker)!.data_ts as Date) < +i.quote.dataTs);
+  const traded = items.filter((i) => i.quote.volume != null && stored.get(i.ticker)?.source === MANSA_SOURCE), old = traded.filter((i) => +(stored.get(i.ticker)!.data_ts as Date) < +i.quote.dataTs);
   if (old.length < 10 || old.filter((i) => { const s = stored.get(i.ticker)!; return s.price === i.quote.price && s.volume === i.quote.volume; }).length < old.length * 0.9) return items;
   return items.map((i) => { const s = stored.get(i.ticker); return s?.source === MANSA_SOURCE ? { ...i, quote: { ...i.quote, dataTs: s.data_ts as Date } } : i; });
 }

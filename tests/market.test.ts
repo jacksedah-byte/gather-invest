@@ -48,6 +48,12 @@ describe("providers (documented response shapes, mocked network)", () => {
     mock({ success: true, data: [{ code: "NASI", name: "NSE All Share Index", value: 234.84, change_pct: 0.36, currency: "KES", updated_at: "2026-12-24T15:01:00Z" }] }); expect((await nseIndices([], now))[0]).toMatchObject({ ticker: "NASI", quote: { price: 234.84 } });
     expect([indexTicker("N20I", "NSE 20 Share Index"), indexTicker("NSE25", ""), indexTicker("X", "Banking")]).toEqual(["NSE20", "NSE25", undefined]);
   });
+  it("Mansa: shares outside the checked list are dated one session back, across weekends and holidays", async () => {
+    const r = (ticker: string, updated_at: string, o = {}) => ({ ticker, price: 329.75, change: 0.25, volume: 11047, currency: "KES", updated_at, ...o });
+    mock({ success: true, data: [r("SCBK", "2026-12-25T15:01:00Z"), r("ARM", "2026-12-25T15:01:00Z", { change: null, volume: null })] }); const a = await nseStocks([], at("2026-12-26T10:00:00Z"));
+    expect(a).toHaveLength(1); expect(a[0]).toMatchObject({ session: "2026-12-23", quote: { volume: undefined, previousClose: 329.5 } }); expect(freshness({ ...a[0].quote, exchange: "NSE" }, at("2026-12-26T10:00:00Z"))).toBe("HISTORICAL");
+    mock({ success: true, data: [r("SCBK", "2026-12-28T15:01:00Z")] }); expect((await nseStocks([], at("2026-12-28T16:00:00Z")))[0].session).toBe("2026-12-24");
+  });
   it("Mansa: a repeated session keeps its stored date", () => {
     const items = Array.from({ length: 12 }, (_, i) => ({ ticker: `T${i}`, index: false, session: "2026-12-24", quote: { price: 10 + i, volume: 100 + i, currency: "KES", dataTs: at("2026-12-24T12:00:00Z"), dataType: "EOD" as const } })), old = at("2026-12-23T12:00:00Z");
     const stored = (d: number) => new Map(items.map((i) => [i.ticker, { price: i.quote.price + d, volume: i.quote.volume, data_ts: old, source: MANSA_SOURCE }]));

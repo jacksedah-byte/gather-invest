@@ -79,7 +79,11 @@ async function nse(): Promise<Result> {
   for (const load of [nseStocks, nseIndices]) try {
     const items = await load(hol), known = items.filter((i) => ids.has(i.ticker)), missing = items.filter((i) => !ids.has(i.ticker)).map((i) => i.ticker);
     const wrong = known.filter((i) => i.quote.currency !== ids.get(i.ticker)!.currency); if (wrong.length) { failures++; notes.push(`currency mismatch: ${wrong.map((i) => i.ticker).join(", ")}`); }
-    await asSystem(async (db) => { for (const i of unchanged(known, ids)) if (!wrong.some((w) => w.ticker === i.ticker)) { await saveQuote(db, ids.get(i.ticker)!.id, i.quote, MANSA_SOURCE); records++; } });
+    await asSystem(async (db) => { for (const i of unchanged(known, ids)) if (!wrong.some((w) => w.ticker === i.ticker)) {
+      // This job may correct a date it set itself; prices from other sources are only ever replaced by newer ones.
+      await db.q("delete from market_data where security_id=$1 and source=$2 and data_ts>$3", [ids.get(i.ticker)!.id, MANSA_SOURCE, i.quote.dataTs]);
+      await saveQuote(db, ids.get(i.ticker)!.id, i.quote, MANSA_SOURCE); records++;
+    } });
     if (missing.length) notes.push(`not in the directory: ${missing.join(", ")}`);
     if (known[0]) notes.push(`${known[0].index ? "indices" : "shares"} for ${known[0].session}`);
     await health("mansa");

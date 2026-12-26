@@ -44,8 +44,9 @@ describe("jobs", () => {
   it("Nairobi prices: saved for the exchange, removed after 24 hours, imported closes restored", async () => {
     process.env.MANSA_API_KEY = "k"; const up = new Date().toISOString(), row = (ticker: string, price: number) => ({ ticker, price, change: 1, volume: 5, currency: "KES", updated_at: up });
     await asSystem((db) => db.q("delete from market_data where security_id=$1", [scom]));
-    const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (u) => new Response(JSON.stringify({ success: true, data: String(u).includes("indices") ? [{ code: "NASI", name: "NSE All Share Index", value: 234, currency: "KES", updated_at: up }] : [row("SCOM", 33), row("EQTY", 97), row("ZZZ", 1)] })));
-    const r = await runJob("nse"); f.mockRestore(); delete process.env.MANSA_API_KEY; expect(r).toMatchObject({ status: "success", records: 3 }); expect(r.message).toContain("ZZZ");
+    const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (u) => new Response(JSON.stringify({ success: true, data: String(u).includes("indices") ? [{ code: "NASI", name: "NSE All Share Index", value: 234, currency: "KES", updated_at: up }] : [row("SCOM", 33), row("HFCK", 12), row("ZZZ", 1)] })));
+    await asSystem(async (db) => { const e = (await db.one("select id from securities where ticker='HFCK'"))!.id; await saveQuote(db, e, { price: 12, currency: "KES", dataTs: new Date(), dataType: "EOD" }, "MansaAPI (mansaapi.com)"); });
+    const r = await runJob("nse"); f.mockRestore(); delete process.env.MANSA_API_KEY; expect(r).toMatchObject({ status: "success", records: 3 }); expect(r.message).toContain("ZZZ"); expect((await asSystem((db) => data.secs(db, "s.ticker=$1", ["HFCK"])))[0].fresh).toBe("HISTORICAL");
     const get = async () => (await asSystem((db) => data.secs(db, "s.id=$1", [scom])))[0]; expect(await get()).toMatchObject({ price: 33, prevClose: 32, fresh: "END-OF-DAY" });
     await asSystem(expireNse); expect((await get()).price).toBe(33); await asSystem((db) => db.q("update market_data set retrieved_at=now()-interval '25 hours'")); await asSystem(expireNse); expect(await get()).toMatchObject({ price: 22, priceSource: "Test list" });
     expect(await asSystem((db) => db.q("select 1 from historical_prices where source like 'Mansa%'"))).toHaveLength(0);

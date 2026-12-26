@@ -5,9 +5,10 @@ Each provider implements `MarketDataProvider` in `src/lib/market/types.ts`. Jobs
 | Provider | Used for | Key variable | Nairobi |
 |---|---|---|---|
 | Finnhub | US quotes, news, earnings dates | `FINNHUB_API_KEY` | Not documented |
-| Twelve Data | Quotes, history | `TWELVEDATA_API_KEY` | XNAI appears only as a reference page |
+| Twelve Data | Quotes, history | `TWELVEDATA_API_KEY` | No shares listed; reference page only |
 | Financial Modeling Prep | Quotes, history, dividends | `FMP_API_KEY` | Not documented |
-| EODHD | End-of-day history, dividends | `EODHD_API_KEY` | Lists XNAI. Confirm your plan |
+| EODHD | End-of-day history, dividends | `EODHD_API_KEY` | Not listed; SCOM not found in December 2026 |
+| Mansa Markets | Nairobi closing prices and indices | `MANSA_API_KEY` | Yes, once a day after the close |
 | Alpha Vantage | Fallback history | `ALPHAVANTAGE_API_KEY` | Not documented |
 | SEC EDGAR | US statements, directory | `SEC_USER_AGENT` | No |
 | FRED | US economic series | `FRED_API_KEY` | No |
@@ -19,6 +20,9 @@ Each provider implements `MarketDataProvider` in `src/lib/market/types.ts`. Jobs
 Not connected: **Polygon** (US only, overlaps with the above), **Nasdaq Data Link** (paid datasets, no NSE source found), **Yahoo Finance** (no official public API, and automated use is restricted). The **NSE** sells its own end-of-day and real-time data; showing licensed prices to friends may need redistribution rights.
 
 Prices, free allowances and terms change. Check them before subscribing, including whether your plan lets other people see the data.
+
+## Nairobi prices
+Mansa's Nairobi pages say its prices are end-of-day, published once after the close, although its general pages mention 30-minute updates. The app follows the Nairobi pages. The `nse` job reads the whole exchange in one request, three times a day. Free-plan rules: credit MansaAPI wherever the data appears (the page footer and the source field do this), and keep prices for up to 24 hours. So they are not added to price history, and one that cannot be refreshed is removed and replaced by your latest imported close, if any. Kenyan charts need imported price lists or a paid plan.
 
 ## Labels
 LIVE needs a source you marked real-time, an open market and data under two minutes old. DELAYED is recent data in an open session. END-OF-DAY is the latest completed session. Anything older is HISTORICAL. DEMO is fictional.

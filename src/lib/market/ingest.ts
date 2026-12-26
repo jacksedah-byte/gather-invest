@@ -9,11 +9,12 @@ import { closeInstant } from "./close";
 import { getJson, getText, pos, redact } from "./http";
 import { configured, PROVIDERS } from "./providers";
 import { secHeaders } from "./providers/edgar";
+import { MANSA_SOURCE, nseIndices, nseStocks, type NseItem } from "./providers/mansa";
 import { freshness } from "./freshness";
 import { sentiment } from "./sentiment";
 import { ProviderError, type Bar, type MarketDataProvider, type Quote, type SecurityRef } from "./types";
 
-export type JobName = "quotes" | "history" | "fx" | "fundamentals" | "dividends" | "news" | "macro" | "universe" | "alerts" | "emails" | "maintenance";
+export type JobName = "quotes" | "nse" | "history" | "fx" | "fundamentals" | "dividends" | "news" | "macro" | "universe" | "alerts" | "emails" | "maintenance";
 interface Result { records: number; failures: number; message?: string; provider?: string }
 const today = () => new Date().toISOString().slice(0, 10);
 const LIMIT = () => Number(process.env.INGEST_BATCH ?? 40);
@@ -69,6 +70,34 @@ async function quotes(): Promise<Result> {
     await asSystem((db) => saveQuote(db, s.id, r.v, r.p)); records++;
   }
   return { records, failures, message: last || (chain.length ? undefined : "No market data provider is configured") };
+}
+/** Nairobi closing prices for the whole exchange. The provider publishes once a day after the close. */
+async function nse(): Promise<Result> {
+  const { on, hol, ids } = await asSystem(async (db) => ({ on: (await providerChain(db)).some((x) => x.p.id === "mansa"), hol: await loadHolidays(db, "NSE"), ids: new Map((await db.q("select s.id, s.ticker, s.currency, m.price::float8 price, m.volume::float8 volume, m.data_ts, m.source from securities s left join market_data m on m.security_id=s.id where s.exchange_code='NSE'")).map((r) => [r.ticker as string, r])) }));
+  if (!on) return { records: 0, failures: 0, message: "Mansa Markets is not configured or is switched off" };
+  let records = 0, failures = 0; const notes: string[] = [];
+  for (const load of [nseStocks, nseIndices]) try {
+    const items = await load(hol), known = items.filter((i) => ids.has(i.ticker)), missing = items.filter((i) => !ids.has(i.ticker)).map((i) => i.ticker);
+    const wrong = known.filter((i) => i.quote.currency !== ids.get(i.ticker)!.currency); if (wrong.length) { failures++; notes.push(`currency mismatch: ${wrong.map((i) => i.ticker).join(", ")}`); }
+    await asSystem(async (db) => { for (const i of unchanged(known, ids)) if (!wrong.some((w) => w.ticker === i.ticker)) { await saveQuote(db, ids.get(i.ticker)!.id, i.quote, MANSA_SOURCE); records++; } });
+    if (missing.length) notes.push(`not in the directory: ${missing.join(", ")}`);
+    if (known[0]) notes.push(`${known[0].index ? "indices" : "shares"} for ${known[0].session}`);
+    await health("mansa");
+  } catch (e) { failures++; notes.push(redact((e as Error).message)); await health("mansa", e as Error); }
+  return { records, failures, message: notes.join("; ").slice(0, 1000) || undefined, provider: "mansa" };
+}
+/** A feed that repeats the previous session under a new time must not be dated as a new session, so identical prices and volumes keep their stored date. */
+export function unchanged(items: NseItem[], stored: Map<string, Record<string, unknown>>): NseItem[] {
+  const traded = items.filter((i) => i.quote.volume && stored.get(i.ticker)?.source === MANSA_SOURCE), old = traded.filter((i) => +(stored.get(i.ticker)!.data_ts as Date) < +i.quote.dataTs);
+  if (old.length < 10 || old.filter((i) => { const s = stored.get(i.ticker)!; return s.price === i.quote.price && s.volume === i.quote.volume; }).length < old.length * 0.9) return items;
+  return items.map((i) => { const s = stored.get(i.ticker); return s?.source === MANSA_SOURCE ? { ...i, quote: { ...i.quote, dataTs: s.data_ts as Date } } : i; });
+}
+/** The free plan allows prices to be kept for 24 hours. Expired ones give way to the latest stored close, if there is one. */
+export async function expireNse(db: Db) {
+  for (const r of await db.q("delete from market_data m using securities s where s.id=m.security_id and m.source=$1 and m.retrieved_at < now()-interval '24 hours' returning s.id, s.exchange_code, s.currency", [MANSA_SOURCE])) {
+    const [h, p] = await db.q("select date, open::float8, high::float8, low::float8, close::float8, volume::float8, source from historical_prices where security_id=$1 order by date desc limit 2", [r.id]);
+    if (h) await saveQuote(db, r.id, { price: h.close, previousClose: p?.close, open: h.open ?? undefined, high: h.high ?? undefined, low: h.low ?? undefined, volume: h.volume ?? undefined, currency: r.currency, dataTs: closeInstant(r.exchange_code, h.date), dataType: "EOD" }, h.source);
+  }
 }
 async function history(): Promise<Result> {
   const { list, chain } = await asSystem(async (db) => ({ chain: await providerChain(db), list: await db.q(`${TRACKED} select s.*, h.last from securities s join t on t.security_id=s.id left join lateral (select max(date) as last, max(retrieved_at) r from historical_prices where security_id=s.id) h on true where h.last is null or h.last < current_date order by h.r nulls first limit $1`, [LIMIT()]) }));
@@ -169,6 +198,7 @@ export async function loadHolidays(db: Db, ex?: string): Promise<Holiday[]> { re
 async function alerts(): Promise<Result> {
   let fired = 0;
   await asSystem(async (db) => {
+    await expireNse(db);
     const list = await db.q("select a.*, s.ticker, s.exchange_code, s.currency, p.email_notifications from alerts a join securities s on s.id=a.security_id join profiles p on p.user_id=a.user_id join users u on u.id=a.user_id where a.active and u.status='active'");
     const states = new Map<string, { st: AlertState; source?: string; ts?: Date }>();
     for (const a of list) {
@@ -205,7 +235,7 @@ async function emails(): Promise<Result> {
 const maintenance = (): Promise<Result> => asSystem(async (db) => { const a = await db.q("delete from sessions where expires_at<now() returning 1"); await db.q("delete from rate_limits where window_start<now()-interval '1 day'"); await db.q("delete from data_ingestion_logs where started_at<now()-interval '60 days'"); await db.q("delete from news_articles where published_at<now()-interval '180 days'"); await db.q("delete from audit_logs where created_at<now()-interval '2 years'"); return { records: a.length, failures: 0 }; });
 
 export const JOBS: Record<JobName, { run: () => Promise<Result>; about: string }> = {
-  quotes: { run: quotes, about: "Latest prices for held, watched and alerted securities" }, history: { run: history, about: "Daily closing prices (5-year backfill, then increments)" }, fx: { run: fx, about: "Daily KES exchange rates" },
+  quotes: { run: quotes, about: "Latest prices for held, watched and alerted securities" }, nse: { run: nse, about: "Nairobi closing prices and indices, for every listed share" }, history: { run: history, about: "Daily closing prices (5-year backfill, then increments)" }, fx: { run: fx, about: "Daily KES exchange rates" },
   fundamentals: { run: fundamentals, about: "Annual statements from SEC filings" }, dividends: { run: dividends, about: "Dividend records" }, news: { run: news, about: "Official feeds and company news" }, macro: { run: macro, about: "Economic indicators" },
   universe: { run: universe, about: "US company directory from the SEC" }, alerts: { run: alerts, about: "Checks alerts and creates notifications" }, emails: { run: emails, about: "Sends queued alert emails" }, maintenance: { run: maintenance, about: "Removes expired sessions and old logs" },
 };

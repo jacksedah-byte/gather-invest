@@ -76,7 +76,7 @@ VUSA|LSE|Vanguard S&P 500 UCITS ETF (Dist)|S&P 500|Ireland|distributing|GBP
 VWRA|LSE|Vanguard FTSE All-World UCITS ETF (USD) Acc|Global equity|Ireland|accumulating|USD
 VWRL|LSE|Vanguard FTSE All-World UCITS ETF (USD) Dist|Global equity|Ireland|distributing|GBP`.split("\n").map((l) => l.split("|"));
 
-export const PROVIDER_ROWS = [["fred", "FRED (St. Louis Fed)", 5], ["finnhub", "Finnhub", 10], ["twelvedata", "Twelve Data", 20], ["fmp", "Financial Modeling Prep", 30], ["eodhd", "EODHD", 40], ["alphavantage", "Alpha Vantage", 90], ["edgar", "SEC EDGAR", 10], ["fx", "ExchangeRate-API (open access)", 10], ["rss", "News feeds", 10], ["worldbank", "World Bank", 10]] as const;
+export const PROVIDER_ROWS = [["fred", "FRED (St. Louis Fed)", 5], ["finnhub", "Finnhub", 10], ["mansa", "Mansa Markets", 15], ["twelvedata", "Twelve Data", 20], ["fmp", "Financial Modeling Prep", 30], ["eodhd", "EODHD", 40], ["alphavantage", "Alpha Vantage", 90], ["edgar", "SEC EDGAR", 10], ["fx", "ExchangeRate-API (open access)", 10], ["rss", "News feeds", 10], ["worldbank", "World Bank", 10]] as const;
 export const NEWS_SOURCES = [["fed", "Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml", "United States", "Central bank"], ["sec", "US SEC", "https://www.sec.gov/news/pressreleases.rss", "United States", "Regulatory"], ["ecb", "European Central Bank", "https://www.ecb.europa.eu/rss/press.html", "Euro area", "Central bank"]];
 
 /** Rates reported by Kenyan press, December 2026; not yet checked against the CMA/CDSC schedules, so verified_at stays empty. */

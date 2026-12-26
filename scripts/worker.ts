@@ -1,6 +1,6 @@
 import "./env";
 /** Long-running scheduler for hosts without cron. Due times come from the job log, so restarts never double-run or skip. */
-const H = 60, PLAN = { quotes: 15, history: 6 * H, fx: 12 * H, news: H, dividends: 24 * H, macro: 24 * H, fundamentals: 12 * H, universe: 7 * 24 * H, maintenance: 24 * H, alerts: 5, emails: 5 } as const;
+const H = 60, PLAN = { quotes: 15, nse: 6 * H, history: 6 * H, fx: 12 * H, news: H, dividends: 24 * H, macro: 24 * H, fundamentals: 12 * H, universe: 7 * 24 * H, maintenance: 24 * H, alerts: 5, emails: 5 } as const;
 (async () => {
   const { runJob } = await import("../src/lib/market/ingest"), { asSystem } = await import("../src/lib/db"), { marketStatus } = await import("../src/lib/market/calendar"); let stop = false; for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, () => { stop = true; });
   console.log("worker started");

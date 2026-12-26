@@ -21,7 +21,7 @@ These need a key that was not available. Adapters are written from public docume
 |---|---|
 | US quotes, company news, earnings dates | Finnhub, or Twelve Data / FMP |
 | Price history | Twelve Data, FMP, EODHD or Alpha Vantage |
-| Nairobi end-of-day prices | EODHD with XNAI coverage, or CSV import |
+| Nairobi end-of-day prices | Mansa Markets (`MANSA_API_KEY`), or import of the NSE price list |
 | US rates and inflation series | FRED key |
 | Email alerts | Resend key and verified domain |
 | AI chat, briefings, research and comparison text | AI provider key, and each member's consent |

@@ -2,6 +2,7 @@ import { closeInstant } from "../close";
 import { getJson, need, pos } from "../http";
 import { ProviderError, US_EXCHANGES, type Bar, type MarketDataProvider, type SecurityRef } from "../types";
 import { edgar } from "./edgar";
+import { mansa } from "./mansa";
 const env = (k: string) => process.env[k] ?? "", q = encodeURIComponent;
 const us = (s: SecurityRef) => US_EXCHANGES.includes(s.exchange) && s.assetClass !== "INDEX";
 const sym = (s: SecurityRef, p: string, fallback = s.ticker) => s.symbols[p] ?? fallback;
@@ -81,15 +82,15 @@ async function av<T>(qs: string): Promise<T> {
 }
 export const eodhd: MarketDataProvider = {
   id: "eodhd", name: "EODHD", site: "https://eodhd.com", envKey: "EODHD_API_KEY",
-  coverage: "End-of-day data for many exchanges, including Nairobi under the XNAI suffix. Completeness of the Nairobi list must be confirmed on your plan.", limits: "Paid plan needed for most exchanges.", licence: "Redistribution needs a commercial licence; NSE market data policies also apply.",
-  supports: (s, c) => (c === "history" || (c === "dividends" && s.assetClass !== "INDEX")) && (us(s) || s.exchange === "LSE" || s.exchange === "XETRA" || (s.exchange === "NSE" && s.assetClass !== "INDEX") || !!s.symbols.eodhd),
+  coverage: "End-of-day data for many exchanges. Nairobi is not on its published exchange list, and Safaricom was not found (December 2026).", limits: "Paid plan needed for most exchanges.", licence: "Redistribution needs a commercial licence; NSE market data policies also apply.",
+  supports: (s, c) => (c === "history" || (c === "dividends" && s.assetClass !== "INDEX")) && (us(s) || s.exchange === "LSE" || s.exchange === "XETRA" || !!s.symbols.eodhd),
   async history(s, from, to) { return bars(await getJson<Record<string, unknown>[]>("eodhd", `https://eodhd.com/api/eod/${q(eodSym(s))}?from=${from}&to=${to}&fmt=json&api_token=${env("EODHD_API_KEY")}`), false); },
   async dividends(s) {
     const r = await getJson<Record<string, string>[]>("eodhd", `https://eodhd.com/api/div/${q(eodSym(s))}?from=2015-01-01&fmt=json&api_token=${env("EODHD_API_KEY")}`);
     return r.flatMap((x) => { const amount = pos(x.unadjustedValue) ?? pos(x.value); return amount ? [{ amount, currency: x.currency || s.currency, exDate: x.date, announcedOn: x.declarationDate || undefined, recordDate: x.recordDate || undefined, paymentDate: x.paymentDate || undefined }] : []; });
   },
 };
-const eodSym = (s: SecurityRef) => sym(s, "eodhd", `${s.ticker}.${s.exchange === "NSE" ? "XNAI" : s.exchange === "LSE" ? "LSE" : s.exchange === "XETRA" ? "XETRA" : "US"}`);
+const eodSym = (s: SecurityRef) => sym(s, "eodhd", `${s.ticker}.${s.exchange === "LSE" ? "LSE" : s.exchange === "XETRA" ? "XETRA" : "US"}`);
 
 /** Federal Reserve Bank of St. Louis: daily index closes, published after the session. */
 export const fred: MarketDataProvider = {
@@ -101,5 +102,5 @@ export const fred: MarketDataProvider = {
     return bars((r.observations ?? []).map((o) => ({ date: o.date, close: o.value })), true);
   },
 };
-export const PROVIDERS: MarketDataProvider[] = [finnhub, twelvedata, fmp, eodhd, alphavantage, fred, edgar];
+export const PROVIDERS: MarketDataProvider[] = [finnhub, twelvedata, fmp, eodhd, alphavantage, fred, edgar, mansa];
 export const configured = (p: MarketDataProvider) => (p.envKey ? !!process.env[p.envKey] : p.id === "edgar" ? !!process.env.SEC_USER_AGENT : true);

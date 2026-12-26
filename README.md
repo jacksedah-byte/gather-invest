@@ -44,7 +44,7 @@ npm run worker
 Then:
 1. Turn on two-factor authentication in Settings.
 2. Add data keys ([docs/DATA_PROVIDERS.md](docs/DATA_PROVIDERS.md)). Without any, exchange rates, World Bank indicators and central-bank news are the only sources that need no key.
-3. For Nairobi prices, add an EODHD key whose plan covers XNAI, or import the NSE price list under Administration, Import data.
+3. For Nairobi closing prices, add a free Mansa Markets key as `MANSA_API_KEY`, or import the NSE price list under Administration, Import data.
 4. Check the fee schedule, tax notes and company list against official sources. They come from press reports and are marked unverified.
 
 ## Documentation

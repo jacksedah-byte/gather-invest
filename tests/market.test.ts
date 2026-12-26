@@ -4,6 +4,8 @@ import { closeInstant } from "@/lib/market/close";
 import { freshness } from "@/lib/market/freshness";
 import { evaluateAlert } from "@/lib/market/alerts";
 import { sentiment } from "@/lib/market/sentiment";
+import { unchanged } from "@/lib/market/ingest";
+import { indexTicker, MANSA_SOURCE, mansa, nseIndices, nseStocks } from "@/lib/market/providers/mansa";
 import { alphavantage, eodhd, finnhub, fmp, fred, twelvedata } from "@/lib/market/providers";
 import { parseCompanyFacts } from "@/lib/market/providers/edgar";
 import { redact } from "@/lib/market/http";
@@ -35,8 +37,22 @@ describe("providers (documented response shapes, mocked network)", () => {
   it("finnhub: delayed unless entitled; unknown symbol is an error, not a zero", async () => { mock({ c: 10, pc: 9, o: 9, h: 11, l: 8, t: 1790000000 }); expect((await finnhub.quote!(s, false)).dataType).toBe("DELAYED"); mock({ c: 0, pc: 0, o: 0, h: 0, l: 0, t: 0 }); await expect(finnhub.quote!(s, false)).rejects.toThrow(/not found/); });
   it("twelve data and FMP", async () => { mock({ values: [{ datetime: "2026-12-22", close: "10.5", volume: "0" }, { datetime: "2026-12-21", close: "0" }] }); expect(await twelvedata.history!(s, "a", "b")).toEqual([expect.objectContaining({ date: "2026-12-22", close: 10.5, volume: undefined, splitAdjusted: true })]); mock({ code: 429, message: "limit" }); await expect(twelvedata.quote!(s, false)).rejects.toMatchObject({ kind: "rate_limit" }); mock([]); await expect(fmp.quote!(s, false)).rejects.toThrow(); });
   it("alpha vantage limit message is a failure", async () => { mock({ Information: "limit" }); await expect(alphavantage.quote!(s, false)).rejects.toMatchObject({ kind: "rate_limit" }); });
-  it("NSE goes only to providers that document it", () => { const k = { ...s, exchange: "NSE", ticker: "SCOM", currency: "KES" }; expect([finnhub, twelvedata, fmp, alphavantage, fred].some((p) => p.supports(k, "history") || p.supports(k, "quote"))).toBe(false); expect(eodhd.supports(k, "history")).toBe(true); });
-  it("EODHD uses the XNAI suffix", async () => { mock([{ date: "2026-12-22", close: 20 }]); await eodhd.history!({ ...s, exchange: "NSE", ticker: "SCOM" }, "a", "b"); expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain("/eod/SCOM.XNAI?"); });
+  it("NSE goes only to providers that document it", () => { const k = { ...s, exchange: "NSE", ticker: "SCOM", currency: "KES" }; expect([finnhub, twelvedata, fmp, alphavantage, fred].some((p) => p.supports(k, "history") || p.supports(k, "quote"))).toBe(false); expect(eodhd.supports(k, "history")).toBe(false); expect(mansa.supports(k, "quote")).toBe(false); });
+  it("Mansa: Nairobi closes are dated to the last completed session, never live", async () => {
+    const row = (o = {}) => ({ ticker: "SCOM", price: 33.75, change: -0.05, change_pct: -0.1479, volume: 701373, currency: "KES", updated_at: "2026-12-25T15:01:00Z", ...o }), now = at("2026-12-26T10:00:00Z");
+    mock({ success: true, data: [row(), row({ ticker: "HALT", price: null })] }); const r = await nseStocks([], now); expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ ticker: "SCOM", session: "2026-12-24", quote: { price: 33.75, previousClose: 33.8, dataType: "EOD", dataTs: new Date("2026-12-24T12:00:00Z") } });
+    expect(freshness({ ...r[0].quote, exchange: "NSE" }, now)).toBe("END-OF-DAY");
+    mock({ success: true, data: [row({ updated_at: "2026-12-23T09:00:00Z" })] }); expect((await nseStocks([], now))[0].session).toBe("2026-12-22");
+    mock({ success: true, data: [row({ updated_at: undefined })] }); await expect(nseStocks([], now)).rejects.toThrow(/No update time/);
+    mock({ success: true, data: [{ code: "NASI", name: "NSE All Share Index", value: 234.84, change_pct: 0.36, currency: "KES", updated_at: "2026-12-24T15:01:00Z" }] }); expect((await nseIndices([], now))[0]).toMatchObject({ ticker: "NASI", quote: { price: 234.84 } });
+    expect([indexTicker("N20I", "NSE 20 Share Index"), indexTicker("NSE25", ""), indexTicker("X", "Banking")]).toEqual(["NSE20", "NSE25", undefined]);
+  });
+  it("Mansa: a repeated session keeps its stored date", () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ ticker: `T${i}`, index: false, session: "2026-12-24", quote: { price: 10 + i, volume: 100 + i, currency: "KES", dataTs: at("2026-12-24T12:00:00Z"), dataType: "EOD" as const } })), old = at("2026-12-23T12:00:00Z");
+    const stored = (d: number) => new Map(items.map((i) => [i.ticker, { price: i.quote.price + d, volume: i.quote.volume, data_ts: old, source: MANSA_SOURCE }]));
+    expect(unchanged(items, stored(0))[0].quote.dataTs).toEqual(old); expect(unchanged(items, stored(1))[0].quote.dataTs).toEqual(items[0].quote.dataTs);
+  });
   it("keys are redacted from errors", () => expect(redact("https://x?token=SECRET&api_token=S2&apikey=S3")).not.toMatch(/SECRET|S2|S3/));
   it("EDGAR: annual facts only, latest filing wins, multi-class share counts rejected", () => {
     const f = (end: string, val: number, filed: string, start?: string, form = "10-K") => ({ start, end, val, fy: 2025, fp: "FY", form, filed, accn: "a" });

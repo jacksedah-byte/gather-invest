@@ -2,7 +2,7 @@ import { Pool } from "pg";
 import { appUrl } from "../src/lib/app-url"; import { pgConfig } from "../src/lib/pg-config";
 /** Times are UTC. Each entry calls /api/cron/<jobs>. */
 export const SCHEDULE: [name: string, cron: string, jobs: string][] = [
-  ["gather-quotes", "*/15 6-21 * * 1-5", "quotes+alerts+emails"], ["gather-history", "35 13,22 * * 1-5", "history+alerts+emails"],
+  ["gather-quotes", "*/15 6-21 * * 1-5", "quotes+alerts+emails"], ["gather-nse", "20 5,15,18 * * *", "nse+alerts+emails"], ["gather-history", "35 13,22 * * 1-5", "history+alerts+emails"],
   ["gather-news", "10 * * * *", "news+alerts+emails"], ["gather-daily", "20 5 * * *", "fx+dividends+macro"],
   ["gather-statements", "40 3 * * *", "fundamentals+maintenance"], ["gather-universe", "15 2 * * 0", "universe"],
 ];

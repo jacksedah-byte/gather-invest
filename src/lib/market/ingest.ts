@@ -1,4 +1,5 @@
 /** Background jobs. Runs with system rights; writes shared market tables and per-user alerts. */
+import { GLOBAL_WATCH } from "@/lib/finance/planner";
 import { appUrl } from "../app-url";
 import { XMLParser } from "fast-xml-parser";
 import { asSystem, DEMO, type Db } from "../db";
@@ -19,8 +20,8 @@ interface Result { records: number; failures: number; message?: string; provider
 const today = () => new Date().toISOString().slice(0, 10);
 const LIMIT = () => Number(process.env.INGEST_BATCH ?? 40);
 const toRef = (r: Record<string, never>): SecurityRef => ({ id: r.id, ticker: r.ticker, exchange: r.exchange_code, currency: r.currency, assetClass: r.asset_class, cik: r.cik, symbols: r.provider_symbols ?? {} });
-/** Securities someone holds, watches or has an alert on, plus indices. Stalest first so limits rotate fairly. */
-const TRACKED = `with t as (select security_id from portfolio_positions where quantity > 0 union select security_id from watchlist_items union select security_id from alerts where active union select id from securities where asset_class='INDEX')`;
+/** Securities someone holds, watches or has an alert on, plus indices and the planner's global list. Stalest first so limits rotate fairly. */
+const TRACKED = `with t as (select security_id from portfolio_positions where quantity > 0 union select security_id from watchlist_items union select security_id from alerts where active union select id from securities where asset_class='INDEX' or (ticker in (${GLOBAL_WATCH.map((t) => `'${t}'`).join(",")}) and exchange_code in ('ARCA','NASDAQ','NYSE')))`;
 
 export async function providerChain(db: Db): Promise<{ p: MarketDataProvider; rt: boolean }[]> {
   const rows = await db.q("select id, realtime_entitled from data_providers where enabled and (consecutive_failures < 10 or last_error_at < now() - interval '1 hour') order by priority");
@@ -31,16 +32,18 @@ async function health(id: string, err?: Error) {
     ? db.q("update data_providers set last_error_at=now(), last_error=$2, consecutive_failures=consecutive_failures+1 where id=$1", [id, redact(err.message)])
     : db.q("update data_providers set last_success_at=now(), consecutive_failures=0 where id=$1", [id]));
 }
-/** Tries providers in priority order. "Not found" is not a provider fault. A provider that hits its limit is dropped for the run. */
+const outages = new WeakMap<object, number>();
+/** Tries providers in priority order. "Not found" is not a provider fault. A provider that hits its limit, or fails three times in a row, is dropped for the run. */
 async function firstOk<T>(chain: { p: MarketDataProvider; rt: boolean }[], s: SecurityRef, cap: "quote" | "history" | "fundamentals" | "dividends" | "news", call: (p: MarketDataProvider, rt: boolean) => Promise<T>): Promise<{ v: T; p: string } | { err: string }> {
   let err = "No configured provider covers this security";
   for (const x of [...chain]) {
     if (!x.p.supports(s, cap)) continue;
-    try { const v = await call(x.p, x.rt); await health(x.p.id); return { v, p: x.p.id }; }
+    try { const v = await call(x.p, x.rt); outages.delete(x); await health(x.p.id); return { v, p: x.p.id }; }
     catch (e) {
       err = `${x.p.id}: ${redact((e as Error).message)}`; const kind = e instanceof ProviderError ? e.kind : "invalid";
       if (kind !== "not_found") await health(x.p.id, e as Error);
-      if (kind === "rate_limit" || kind === "auth") chain.splice(chain.indexOf(x), 1);
+      const down = kind === "network" ? (outages.get(x) ?? 0) + 1 : 0; outages.set(x, down);
+      if (kind === "rate_limit" || kind === "auth" || down >= 3) chain.splice(chain.indexOf(x), 1);
     }
   }
   return { err };

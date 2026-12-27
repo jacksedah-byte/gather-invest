@@ -2,13 +2,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, Bell, BookOpen, Briefcase, Building2, Calculator, CalendarDays, Compass, FileText, Gauge, Globe2, Landmark, Layers, LogOut, Menu, MessageSquareText, Moon, Newspaper, NotebookPen, Scale, Settings, ShieldCheck, Star, Sun, Target, X, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, BookOpen, Briefcase, Building2, Calculator, CalendarDays, Compass, FileText, Gauge, Globe2, Landmark, Layers, LogOut, Menu, MessageSquareText, Moon, Newspaper, NotebookPen, Scale, Settings, ShieldCheck, Sprout, Star, Sun, Target, X, type LucideIcon } from "lucide-react";
 import { SecuritySearch } from "./client";
 const G: [string, [string, string, LucideIcon][]][] = [
   ["Overview", [["/", "Dashboard", Gauge], ["/portfolio", "Portfolio", Briefcase], ["/dividends", "Dividends", CalendarDays], ["/watchlists", "Watchlists & alerts", Star]]],
   ["Markets", [["/nse", "Nairobi (NSE)", Landmark], ["/international", "International", Globe2], ["/etfs", "ETFs & funds", Layers], ["/markets", "Global markets", BarChart3], ["/news", "News & economy", Newspaper]]],
   ["Research", [["/discover", "Discover", Compass], ["/compare", "Compare", Scale], ["/assistant", "AI assistant", MessageSquareText], ["/journal", "Journal", NotebookPen]]],
-  ["Planning", [["/simulator", "Simulator", Calculator], ["/stress", "Stress test", Building2], ["/goals", "Goals", Target], ["/reports", "Reports", FileText], ["/academy", "Academy", BookOpen]]],
+  ["Planning", [["/plan", "Investment planner", Sprout], ["/simulator", "Simulator", Calculator], ["/stress", "Stress test", Building2], ["/goals", "Goals", Target], ["/reports", "Reports", FileText], ["/academy", "Academy", BookOpen]]],
 ];
 export function Shell({ children, user, unread, demo, setTheme, logout }: { children: React.ReactNode; user: { name: string; admin: boolean; theme: "dark" | "light" }; unread: number; demo: boolean; setTheme: (t: "dark" | "light") => Promise<void>; logout: () => Promise<void> }) {
   const path = usePathname(), [open, setOpen] = useState(false), [theme, set] = useState(user.theme); useEffect(() => setOpen(false), [path]);

@@ -39,3 +39,14 @@ Add an adapter in `src/lib/market/providers`, list it in `PROVIDERS`, add its ro
 
 ## AI
 The default Anthropic model requires 30-day data retention on the provider's side. If it declines a request, a fallback model may answer. Change either with `AI_MODEL` or `AI_PROVIDER`.
+
+## Investment planner figures
+
+`/plan` uses dated figures and assumptions kept in `src/lib/finance/planner.ts`, with sources shown on the page. Review them about once a year:
+
+- `HISTORY`: yearly results for Nairobi shares, world shares and gold, 2014 to 2025. Add each finished year.
+- `ASSET`: the growth rate used for each type, with the reason, and the highest cost of buying shares.
+- `YEAR_AGO`: official closing prices for 24 December 2025, used for the one-year change. Replace the prices and the date together.
+- `BASKET`: large companies from different sectors, chosen by size.
+
+Ranges use past movement and widen with time. They are not price forecasts. The planner also adds the funds and companies in `GLOBAL_WATCH` to the price jobs.

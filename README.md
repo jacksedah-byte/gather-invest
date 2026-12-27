@@ -63,7 +63,7 @@ Every environment variable is explained in [.env.example](.env.example).
 
 | Path | Contents |
 |---|---|
-| `src/lib/finance` | Ledger, returns, simulator, stress test, scoring. Pure functions |
+| `src/lib/finance` | Ledger, returns, investment planner, simulator, stress test, scoring. Pure functions |
 | `src/lib/market` | Trading calendar, freshness labels, providers, jobs |
 | `src/lib/ai` | AI provider, prompt rules, data given to the model |
 | `src/lib/data.ts` | Portfolio and research figures used by every screen, report and AI answer |

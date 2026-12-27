@@ -76,14 +76,23 @@ const Z = 1.2815515655;
 /** Standard normal cumulative probability (Abramowitz and Stegun 7.1.26). */
 export function normCdf(x: number): number { const z = Math.abs(x) / Math.SQRT2, t = 1 / (1 + 0.3275911 * z), e = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z); return x >= 0 ? (1 + e) / 2 : (1 - e) / 2; }
 export const mixHistory = (w: Weights) => YEARS.map((_, i) => (Object.keys(w) as Asset[]).reduce((a, k) => a + w[k] * HISTORY[k][i], 0));
-export interface Point { years: number; poor: number; middle: number; good: number; real: number; lossChance: number }
+export interface Point { years: number; paid: number; paidReal: number; poor: number; middle: number; good: number; real: number; lossChance: number }
 export interface Projection { points: Point[]; growth: number; worst: { year: number; pct: number }; best: { year: number; pct: number } }
 export const HORIZONS = [0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-/** One in ten outcomes falls below `poor`, and one in ten rises above `good`. The spread widens with time, because the long-run growth rate is itself uncertain. */
-export function project(paidIn: number, amounts: Weights, horizons = HORIZONS): Projection {
+/** One in ten outcomes falls below `poor`, and one in ten rises above `good`. The spread widens with time, because the long-run growth rate is itself uncertain.
+ * Monthly payments join the same mix at the end of each month, at the same buying cost. Their total is fitted to a lognormal by its mean and variance; one payment alone is exact. */
+export function project(paidIn: number, amounts: Weights, monthly = 0, horizons = HORIZONS): Projection {
   const invested = Object.values(amounts).reduce((a, b) => a + b, 0), w = Object.fromEntries(Object.entries(amounts).map(([k, v]) => [k, invested ? v / invested : 0])) as Weights;
   const g = (Object.keys(w) as Asset[]).reduce((a, k) => a + w[k] * ASSET[k].growth, 0), mu = Math.log(1 + g), h = mixHistory(w), logs = h.map((x) => Math.log(1 + x)), m = logs.reduce((a, b) => a + b, 0) / logs.length, v = logs.reduce((a, b) => a + (b - m) ** 2, 0) / (logs.length - 1);
-  const points = horizons.map((t) => { const sd = Math.sqrt(v * t + (v * t * t) / logs.length + (w.cash * CASH_RATE_SD * t) ** 2), at = (z: number) => invested * Math.exp(mu * t + z * sd); return { years: t, poor: at(-Z), middle: at(0), good: at(Z), real: at(0) / (1 + INFLATION) ** t, lossChance: !invested ? 0 : sd ? normCdf((Math.log(paidIn / invested) - mu * t) / sd) : 0 }; });
+  const drift = v / logs.length + (w.cash * CASH_RATE_SD) ** 2, each = paidIn ? (monthly * invested) / paidIn : 0;
+  const points = horizons.map((t) => {
+    // Every payment with the time it has left to grow, longest first.
+    const n = each ? Math.round(t * 12) : 0, pay = [{ x: invested, r: t }, ...Array.from({ length: n }, (_, i) => ({ x: each, r: t - (i + 1) / 12 }))].map((p) => ({ ...p, mean: p.x * Math.exp(mu * p.r + (v * p.r + drift * p.r * p.r) / 2) }));
+    const m1 = pay.reduce((a, p) => a + p.mean, 0); let m2 = 0;
+    for (let i = 0; i < pay.length; i++) for (let j = i; j < pay.length; j++) m2 += (i === j ? 1 : 2) * pay[i].mean * pay[j].mean * Math.exp(v * pay[j].r + drift * pay[i].r * pay[j].r);
+    const s2 = Math.max(0, Math.log(m2 / (m1 * m1))), sd = Math.sqrt(s2), c = Math.log(m1) - s2 / 2, at = (z: number) => (m1 ? Math.exp(c + z * sd) : 0), paid = paidIn + monthly * n;
+    return { years: t, paid, paidReal: paidIn + Array.from({ length: n }, (_, i) => monthly / (1 + INFLATION) ** ((i + 1) / 12)).reduce((a, b) => a + b, 0), poor: at(-Z), middle: at(0), good: at(Z), real: at(0) / (1 + INFLATION) ** t, lossChance: m1 && sd ? normCdf((Math.log(paid) - c) / sd) : 0 };
+  });
   const pick = (f: (...x: number[]) => number) => { const x = f(...h), i = h.indexOf(x); return { year: YEARS[i], pct: x * 100 }; };
   return { points, growth: g * 100, worst: pick(Math.min), best: pick(Math.max) };
 }
